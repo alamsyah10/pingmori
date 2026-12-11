@@ -1,0 +1,1 @@
+"""Pingmori monitoring service."""

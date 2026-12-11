@@ -1,0 +1,150 @@
+# Pingmori
+
+**Never miss a signal.** A lightweight, Python-first monitoring application for HTTP endpoints, scheduled tasks, and background jobs.
+
+Pingmori helps developers detect unavailable APIs, missed heartbeats, and failed or stuck background jobs from a single dashboard. It combines a FastAPI backend, a dedicated monitoring worker, a browser dashboard, and a Python SDK for application integration.
+
+## Features
+
+- **HTTP monitoring:** periodically check public HTTP(S) endpoints and record availability and response times.
+- **Heartbeat monitoring:** detect missed signals from cron jobs and scheduled tasks.
+- **Background job monitoring:** track job execution events and detect failures, queue delays, and heartbeat timeouts.
+- **Incident management:** record incidents and recoveries, with email notifications or local logging.
+
+## Technology stack
+
+| Component | Technology |
+| --- | --- |
+| Backend | Python 3.12, FastAPI, Pydantic |
+| Database | PostgreSQL 17, SQLite (local development) |
+| ORM and migrations | SQLAlchemy 2, Alembic |
+| Frontend | HTML, CSS, JavaScript |
+| Python SDK | HTTPX |
+| Dependency management | uv |
+| Code quality | Ruff, Pyright |
+| Testing | pytest, pytest-cov |
+| Infrastructure | Docker Compose, GitHub Actions |
+
+## Project status
+
+Pingmori is currently an early-stage, single-workspace MVP intended for local development and private testing. It is not ready for public deployment.
+
+## Quick start (Windows PowerShell)
+
+### Option A — Docker Desktop (PostgreSQL)
+
+```powershell
+Copy-Item .env.example .env
+# Edit .env: replace the admin token with a random value and change DB password consistently.
+docker compose up --build
+```
+
+Open http://localhost:8000 and enter `PINGMORI_ADMIN_TOKEN` from `.env`. The API and worker start after migrations. API documentation: http://localhost:8000/docs. Docker binds the API to loopback only. No SMTP account is required: notices appear in the dashboard as `logged` until SMTP is configured. Stop using `docker compose down`; add `-v` only if you intend to erase the database.
+
+To populate the dashboard with sample monitors and job events, run this command in a second terminal:
+
+```powershell
+docker compose exec api python -m examples.demo
+```
+
+### Option B — uv + SQLite (no Docker)
+
+Install uv from https://docs.astral.sh/uv/getting-started/installation/ (Windows: `winget install --id=astral-sh.uv -e`). In the repository root:
+
+```powershell
+uv python install 3.12
+uv sync
+$env:PINGMORI_DATABASE_URL = 'sqlite:///./pingmori.db'
+$env:PINGMORI_ADMIN_TOKEN = 'replace-with-a-long-random-token'
+uv run alembic upgrade head
+uv run uvicorn pingmori.api:app --host 127.0.0.1 --port 8000
+```
+
+In a second PowerShell terminal, **set the same two environment variables** and run:
+
+```powershell
+uv run python -m pingmori.worker
+```
+
+Optional third terminal (same admin token):
+
+```powershell
+uv run python -m examples.demo
+```
+
+This creates an HTTP check, a heartbeat monitor, a successful job, a failed job and a stuck job. The stuck job is detected in roughly 15 seconds plus worker scheduling delay. The HTTP result depends on your internet access. Repeated runs create new monitors. For a quick smoke test, `/healthz` checks database connectivity. It does not verify worker health.
+
+For macOS/Linux, use `cp .env.example .env` for Docker or `export NAME=value` for environment variables. All commands run from the repo root.
+
+## Supported functionality
+
+- HTTP GET checks (2xx success, no redirects); history, latency and 24-hour sample-based uptime.
+- Heartbeat monitoring (expected interval plus grace) and recovery notifications.
+- Job events: queued, started, heartbeat, completed, failed; queue and heartbeat timeout detection; late recovery; deduplication by event ID.
+- Open/recovered incident records; manual acknowledgement of job incidents.
+- Monitor creation, pause/resume, key rotation; monitor-scoped hashed ingestion keys.
+- SMTP notification delivery or local log fallback with durable outbox and limited retries.
+- Dashboard auto-refresh, recent runs, incidents, checks, notification history; Swagger/OpenAPI.
+- SQLite for local development and PostgreSQL configuration for Docker; Alembic migration.
+
+## SDK integration
+
+The SDK is source code in `pingmori_sdk/`, not a published package. Import it from this checkout, or copy/package the module in your demo app. A key is returned once on creation or rotation; don't commit it. Use separate monitors/keys for different jobs.
+
+```python
+import os
+from pingmori_sdk import Pingmori
+
+pulse = Pingmori("http://localhost:8000", os.environ["MONITOR_ID"], os.environ["MONITOR_KEY"])
+
+
+@pulse.track
+def generate_report():
+    return "report.csv"
+
+
+generate_report()
+```
+
+For SQS or other async queues, use the same external run ID and **stable unique event IDs** across retries:
+
+```python
+pulse.event("run-123", "queued", "run-123-queued")
+pulse.event("run-123", "started", "run-123-started")
+pulse.event("run-123", "heartbeat", "run-123-heartbeat-1")
+pulse.event("run-123", "completed", "run-123-completed")
+```
+
+A heartbeat monitor instead uses `pulse.heartbeat()`. An SDK delivery failure is logged and does not raise an HTTP error into business logic. Delivery is synchronous with a short timeout, not durable and not guaranteed. `track` wraps synchronous functions only; a long-running job needs periodic explicit heartbeat events. A timed-out job can recover through a late valid event. Failed runs are terminal; use a fresh run ID for a retry. Pausing disables new ingest and checks; existing incidents remain, and pending jobs may time out on resume. For production, use HTTPS and environment-managed secrets.
+
+## Development tooling
+
+```powershell
+uv run ruff check . --fix
+uv run ruff format .
+uv run pyright
+uv run pytest --cov=pingmori --cov=pingmori_sdk
+uv run alembic check
+```
+
+uv manages project dependencies; Ruff handles lint and formatting; Pyright handles static typing; pytest + pytest-cov cover behavior. GitHub Actions contains quality checks and a PostgreSQL migration smoke test. Generate and commit `uv.lock` once online (`uv lock`), then change CI and Docker sync to `uv sync --locked` and copy the lockfile into the Docker build. The provided snapshot has dependency ranges, not a verified dependency lock.
+
+## Architecture
+
+```text
+ Browser dashboard -- admin bearer --> FastAPI ----> PostgreSQL
+ Customer Python app -- monitor key --> event API --> PostgreSQL
+ Public endpoint <--- pinned HTTP GET --- worker <--> PostgreSQL
+                                           |
+                                           +------> SMTP (optional)
+```
+
+One worker process polls due monitors and checks stale jobs. Database transactions serialize job events and incident updates by locking the monitor row in PostgreSQL. No Redis, Celery, Kubernetes, or Node build required. The dashboard is served by the API container.
+
+See [technical design](docs/DESIGN.md) for implementation details and trade-offs.
+
+## Validation and known limitations
+
+Local tests use in-memory SQLite and mocked HTTP probes. SQLite migrations were exercised; Docker, live PostgreSQL, external HTTP probes and SMTP were not verified in the build environment. JavaScript syntax was checked. The admin token is a shared secret, not user authentication. Do not expose this build to the public internet. See DESIGN.md for security and scaling work.
+
+See [validation results](docs/VALIDATION.md) for executed checks and environment limitations.

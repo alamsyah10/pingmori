@@ -1,0 +1,32 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: pingmori
+          POSTGRES_PASSWORD: pingmori
+          POSTGRES_DB: pingmori
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.10.0'
+      - run: uv sync
+      - run: uv run ruff check .
+      # Advisory until the initial checkout has been normalized with Ruff.
+      - run: uv run ruff format --check .
+        continue-on-error: true
+      - run: uv run pyright
+      - run: uv run pytest --cov=pingmori --cov=pingmori_sdk
+      - run: node --check pingmori/static/app.js
+      - run: uv run alembic upgrade head && uv run alembic check && uv run alembic downgrade base
+        env:
+          PINGMORI_DATABASE_URL: postgresql+psycopg://pingmori:pingmori@localhost:5432/pingmori
