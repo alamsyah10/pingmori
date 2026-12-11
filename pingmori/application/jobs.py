@@ -3,35 +3,10 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pingmori.application.incidents import set_incident
 from pingmori.db import now
-from pingmori.models import Incident, JobEvent, JobRun, Monitor, Notification
+from pingmori.models import JobEvent, JobRun, Monitor
 from pingmori.schemas import JobInput
-
-
-def set_incident(
-    db: Session,
-    monitor: Monitor,
-    reason: str | None,
-    run: JobRun | None = None,
-    at: datetime | None = None,
-) -> None:
-    at = at or now()
-    run_id = run.id if run else None
-    incident = db.scalar(
-        select(Incident).where(
-            Incident.monitor_id == monitor.id,
-            Incident.run_id == run_id,
-            Incident.closed_at.is_(None),
-        )
-    )
-    if reason and incident is None:
-        incident = Incident(monitor_id=monitor.id, run_id=run_id, reason=reason, opened_at=at)
-        db.add(incident)
-        db.flush()
-        db.add(Notification(incident_id=incident.id, message=f"OPEN | {monitor.name}: {reason}"))
-    elif reason is None and incident is not None:
-        incident.closed_at = at
-        db.add(Notification(incident_id=incident.id, message=f"RECOVERED | {monitor.name}"))
 
 
 def record_job(

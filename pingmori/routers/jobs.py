@@ -4,12 +4,12 @@ from fastapi import APIRouter, Header, HTTPException
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from pingmori.application.jobs import record_job
 from pingmori.db import iso
 from pingmori.dependencies import Admin, Db, get_monitor
 from pingmori.models import JobRun
 from pingmori.schemas import JobInput
 from pingmori.security import check_ingest
-from pingmori.service import record_job
 
 router = APIRouter()
 

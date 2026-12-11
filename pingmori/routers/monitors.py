@@ -3,12 +3,12 @@ from typing import Annotated
 from fastapi import APIRouter, Header, HTTPException
 from sqlalchemy import select
 
+from pingmori.application.incidents import set_incident
 from pingmori.db import iso, now
 from pingmori.dependencies import Admin, Db, get_monitor
 from pingmori.models import Check, Monitor
 from pingmori.schemas import MonitorCreate
 from pingmori.security import check_ingest, digest, parse_target, token
-from pingmori.service import set_incident
 
 router = APIRouter()
 

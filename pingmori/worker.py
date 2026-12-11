@@ -9,11 +9,12 @@ from email.message import EmailMessage
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from pingmori.application.incidents import set_incident
+from pingmori.application.jobs import expire_jobs
 from pingmori.config import settings
 from pingmori.db import SessionLocal, now
 from pingmori.models import Check, Monitor, Notification
 from pingmori.probe import ProbeResult, probe
-from pingmori.service import expire_jobs, set_incident
 
 log = logging.getLogger(__name__)
 
