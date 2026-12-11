@@ -123,7 +123,7 @@ A heartbeat monitor instead uses `pulse.heartbeat()`. An SDK delivery failure is
 uv run ruff check . --fix
 uv run ruff format .
 uv run pyright
-uv run pytest --cov=pingmori --cov=pingmori_sdk
+uv run python -m pytest --cov=pingmori --cov=pingmori_sdk
 uv run alembic check
 ```
 
