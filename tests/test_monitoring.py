@@ -24,6 +24,23 @@ def test_auth_and_dashboard(client, admin_headers):
     assert read(client, admin_headers, "summary")["monitors"] == 0
 
 
+def test_request_validation(client, admin_headers):
+    for data in (
+        {"name": " ", "kind": "heartbeat"},
+        {"name": "Demo", "kind": "http"},
+        {"name": "Demo", "kind": "heartbeat", "url": "https://example.com"},
+    ):
+        assert client.post("/api/v1/monitors", headers=admin_headers, json=data).status_code == 422
+
+    monitor = create(client, admin_headers, kind="job")
+    response = client.post(
+        f"/api/v1/monitors/{monitor['id']}/events",
+        headers={"X-Monitor-Key": monitor["ingest_key"]},
+        json={"run_id": "run-1", "event_id": "1", "event": "invalid"},
+    )
+    assert response.status_code == 422
+
+
 def test_http_down_deduplicated_and_recovered(client, engine, admin_headers):
     create(client, admin_headers, kind="http", url="https://example.com/health", interval=10)
     start = now()

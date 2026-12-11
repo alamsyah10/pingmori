@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from pingmori.application.incidents import set_incident
 from pingmori.infrastructure.db import now
 from pingmori.infrastructure.models import JobEvent, JobRun, Monitor
-from pingmori.schemas import JobInput
+from pingmori.schemas.jobs import JobInput
 
 
 def record_job(

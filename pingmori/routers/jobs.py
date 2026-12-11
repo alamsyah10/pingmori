@@ -8,7 +8,7 @@ from pingmori.application.jobs import record_job
 from pingmori.dependencies import Admin, Db, get_monitor
 from pingmori.infrastructure.db import iso
 from pingmori.infrastructure.models import JobRun
-from pingmori.schemas import JobInput
+from pingmori.schemas.jobs import JobInput
 from pingmori.security import check_ingest
 
 router = APIRouter()
