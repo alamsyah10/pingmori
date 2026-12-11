@@ -4,7 +4,7 @@ from uuid import uuid4
 from sqlalchemy import ForeignKey, Index, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from pingmori.db import Base, now
+from pingmori.infrastructure.db import Base, now
 
 
 def uid() -> str:

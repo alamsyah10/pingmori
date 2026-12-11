@@ -2,8 +2,8 @@ from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
-from pingmori.db import now
-from pingmori.probe import ProbeResult
+from pingmori.infrastructure.db import now
+from pingmori.infrastructure.probe import ProbeResult
 from pingmori.worker import tick
 
 

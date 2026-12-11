@@ -4,8 +4,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pingmori.application.incidents import set_incident
-from pingmori.db import now
-from pingmori.models import JobEvent, JobRun, Monitor
+from pingmori.infrastructure.db import now
+from pingmori.infrastructure.models import JobEvent, JobRun, Monitor
 from pingmori.schemas import JobInput
 
 

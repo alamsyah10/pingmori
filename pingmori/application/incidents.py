@@ -3,8 +3,8 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pingmori.db import now
-from pingmori.models import Incident, JobRun, Monitor, Notification
+from pingmori.infrastructure.db import now
+from pingmori.infrastructure.models import Incident, JobRun, Monitor, Notification
 
 
 def set_incident(
