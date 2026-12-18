@@ -148,3 +148,9 @@ See [technical design](docs/DESIGN.md) for implementation details and trade-offs
 Local tests use in-memory SQLite and mocked HTTP probes. SQLite migrations were exercised; Docker, live PostgreSQL, external HTTP probes and SMTP were not verified in the build environment. JavaScript syntax was checked. The admin token is a shared secret, not user authentication. Do not expose this build to the public internet. See DESIGN.md for security and scaling work.
 
 See [validation results](docs/VALIDATION.md) for executed checks and environment limitations.
+
+## Documentation
+
+- [System Design](docs/DESIGN.md)
+- [Validation](docs/VALIDATION.md)
+- [Development Roadmap](docs/ROADMAP.md)
