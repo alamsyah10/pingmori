@@ -4,8 +4,8 @@ from fastapi import Depends, Header, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pingmori.db import get_db
-from pingmori.models import Monitor
+from pingmori.infrastructure.db import get_db
+from pingmori.infrastructure.models import Monitor
 from pingmori.security import require_admin
 
 Db = Annotated[Session, Depends(get_db)]

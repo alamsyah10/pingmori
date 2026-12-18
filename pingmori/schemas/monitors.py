@@ -21,9 +21,3 @@ class MonitorCreate(BaseModel):
         if self.kind != "http" and self.url is not None:
             raise ValueError("Only HTTP monitors take URLs")
         return self
-
-
-class JobInput(BaseModel):
-    run_id: str = Field(min_length=1, max_length=128)
-    event_id: str = Field(min_length=1, max_length=128)
-    event: Literal["queued", "started", "heartbeat", "completed", "failed"]

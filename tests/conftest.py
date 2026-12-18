@@ -6,7 +6,7 @@ from sqlalchemy.pool import StaticPool
 
 from pingmori.api import app
 from pingmori.config import settings
-from pingmori.db import Base, get_db
+from pingmori.infrastructure.db import Base, get_db
 
 
 @pytest.fixture

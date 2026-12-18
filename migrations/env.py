@@ -1,9 +1,9 @@
 from alembic import context
 from sqlalchemy import create_engine
 
-from pingmori import models  # noqa: F401
 from pingmori.config import settings
-from pingmori.db import Base
+from pingmori.infrastructure import models  # noqa: F401
+from pingmori.infrastructure.db import Base
 
 
 def run_migrations():
