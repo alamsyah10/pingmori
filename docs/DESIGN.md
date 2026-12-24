@@ -42,7 +42,7 @@ Docker's shared network should not be considered a hardened security boundary.
 - Database-backed scheduling and job leasing.
 - Durable SDK event delivery and retry mechanisms.
 - Improved notification deduplication.
-- Worker heartbeat and independent service monitoring.
+- Independent alerts based on external polling of `/readyz`.
 
 ### Security
 

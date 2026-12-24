@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from pingmori.application.incidents import set_incident
 from pingmori.application.jobs import expire_jobs
+from pingmori.application.worker_health import record_cycle
 from pingmori.config import settings
 from pingmori.infrastructure.db import SessionLocal, now
 from pingmori.infrastructure.models import Check, Monitor, Notification
@@ -106,18 +107,30 @@ def deliver(db: Session) -> None:
         db.commit()
 
 
+def run_cycle(db: Session) -> None:
+    try:
+        tick(db)
+        deliver(db)
+        db.execute(delete(Check).where(Check.created_at < now() - timedelta(days=7)))
+        record_cycle(db)
+        db.commit()
+    except Exception as exc:
+        # Discard unfinished work before writing the failure in a new transaction.
+        db.rollback()
+        record_cycle(db, error=exc)
+        db.commit()
+        raise
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
     log.info("Pingmori single monitoring worker started")
     while True:
         try:
             with SessionLocal() as db:
-                tick(db)
-                deliver(db)
-                db.execute(delete(Check).where(Check.created_at < now() - timedelta(days=7)))
-                db.commit()
+                run_cycle(db)
         except Exception:
-            log.exception("Worker tick failed; retrying")
+            log.exception("Worker cycle failed; retrying")
         time.sleep(settings().worker_interval)
 
 

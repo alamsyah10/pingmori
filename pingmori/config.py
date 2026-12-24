@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./pingmori.db"
     admin_token: str = Field(default="local-dev-only-token", min_length=16)
     worker_interval: int = Field(default=5, ge=1, le=60)
+    worker_stale_seconds: int = Field(default=30, ge=1)
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_username: str = ""

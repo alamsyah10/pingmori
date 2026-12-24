@@ -72,9 +72,59 @@ Optional third terminal (same admin token):
 uv run python -m examples.demo
 ```
 
-This creates an HTTP check, a heartbeat monitor, a successful job, a failed job and a stuck job. The stuck job is detected in roughly 15 seconds plus worker scheduling delay. The HTTP result depends on your internet access. Repeated runs create new monitors. For a quick smoke test, `/healthz` checks database connectivity. It does not verify worker health.
+This creates an HTTP check, a heartbeat monitor, a successful job, a failed job and a stuck job. The stuck job is detected in roughly 15 seconds plus worker scheduling delay. The HTTP result depends on your internet access. Repeated runs create new monitors. For a quick smoke test, `/healthz` checks database connectivity. Use `/readyz` to include worker health.
 
 For macOS/Linux, use `cp .env.example .env` for Docker or `export NAME=value` for environment variables. All commands run from the repo root.
+
+## Worker health
+
+Run `uv run alembic upgrade head` before starting the API and worker. Docker Compose runs this migration automatically. Pingmori expects one worker per database.
+
+| Endpoint | Access | Meaning |
+| --- | --- | --- |
+| `GET /healthz` | Public | Existing database connectivity check. |
+| `GET /readyz` | Public | Returns 200 only when the worker is healthy. Returns 503 for a missing, failed or stale cycle, or a database read failure. |
+| `GET /api/v1/worker-health` | Admin bearer token | Returns the current snapshot with HTTP 200, including unhealthy states. A failed database read returns 503. |
+
+An external monitor can poll `/readyz`. The worker cannot send its own outage notification while it is stopped. Use this endpoint to check readiness, since restarting the API alone cannot fix a stopped worker.
+
+The worker records a result after checking monitors, processing notifications and cleaning up expired checks. A monitored URL returning 503 is a valid observation. An unhandled exception in the worker cycle records a failure. If the database cannot be written, the worker logs the error and retries.
+
+The API reads the latest cycle from the database and calculates the state on each request.
+
+- `pending` means no cycle has been recorded.
+- `healthy` means the last cycle succeeded recently.
+- `failed` means the last cycle raised an exception recently.
+- `stale` means the latest result is at least `PINGMORI_WORKER_STALE_SECONDS` seconds old (default 30). A slow cycle can also become stale.
+
+Set the threshold above the polling interval plus the longest expected cycle, including sequential HTTP timeouts and SMTP delivery. Restart the API after changing this setting. With Docker Compose, recreate the service to reload its environment.
+
+Example response after recovery, with timestamps in UTC
+
+```json
+{
+  "status": "healthy",
+  "last_success_at": "2026-12-24T01:00:10Z",
+  "last_failure_at": "2026-12-24T01:00:05Z",
+  "last_error": null,
+  "stale_threshold_seconds": 30
+}
+```
+
+A successful cycle clears `last_error` and retains the most recent failure time. Only the exception class is stored in `last_error`. The table holds a single snapshot. It does not keep a failure history.
+
+To test on a local Docker Compose instance, start with a healthy worker. Stop only the worker and wait longer than the configured threshold. Restart it and allow one successful cycle.
+
+```powershell
+curl.exe -i http://localhost:8000/readyz
+docker compose stop worker
+Start-Sleep -Seconds 35  # Default threshold plus a small margin
+curl.exe -i http://localhost:8000/healthz  # 200 while the database is reachable
+curl.exe -i http://localhost:8000/readyz   # 503
+docker compose start worker
+Start-Sleep -Seconds 5
+curl.exe -i http://localhost:8000/readyz   # 200 after the next successful cycle
+```
 
 ## Supported functionality
 
