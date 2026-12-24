@@ -1,10 +1,12 @@
 from datetime import timedelta
 from pathlib import Path
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import SQLAlchemyError
 
+from pingmori.application.worker_health import WorkerSnapshot, worker_snapshot
 from pingmori.dependencies import Admin, Db
 from pingmori.infrastructure.db import iso, now
 from pingmori.infrastructure.models import Check, Incident, Monitor, Notification
@@ -17,6 +19,25 @@ STATIC = Path(__file__).resolve().parents[1] / "static"
 def health(db: Db):
     db.execute(text("SELECT 1"))
     return {"status": "ok"}
+
+
+def read_worker_health(db: Db) -> WorkerSnapshot:
+    try:
+        return worker_snapshot(db)
+    except SQLAlchemyError as exc:
+        raise HTTPException(503, "Worker health unavailable") from exc
+
+
+@router.get("/readyz", responses={503: {"description": "Worker or database unavailable"}})
+def ready(db: Db):
+    if read_worker_health(db).status != "healthy":
+        raise HTTPException(503, "Worker not ready")
+    return {"status": "ready"}
+
+
+@router.get("/api/v1/worker-health", dependencies=[Admin])
+def worker_health(db: Db) -> WorkerSnapshot:
+    return read_worker_health(db)
 
 
 @router.get("/api/v1/notifications", dependencies=[Admin])

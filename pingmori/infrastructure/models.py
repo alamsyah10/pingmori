@@ -88,3 +88,12 @@ class Notification(Base):
     attempts: Mapped[int] = mapped_column(default=0)
     next_attempt: Mapped[datetime] = mapped_column(default=now, index=True)
     created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class WorkerHealth(Base):
+    __tablename__ = "worker_health"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    last_success_at: Mapped[datetime | None]
+    last_failure_at: Mapped[datetime | None]
+    last_error: Mapped[str | None] = mapped_column(String(128))
