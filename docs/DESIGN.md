@@ -9,6 +9,26 @@
 - Runtime timeout is measured from the last received job event, rather than the absolute execution duration. Queue timeout begins when a queued event is received. Events are timestamped by the server. Late events may recover timed-out jobs. Failed jobs are terminal, and their incidents can be acknowledged manually. Pingmori does not retry customer business jobs.
 - Notifications use an outbox pattern with bounded retries. SMTP delivery may produce duplicate notifications if the worker crashes after sending but before committing the delivery state. Without SMTP configuration, notifications are logged locally. SMTP settings apply to the entire installation.
 
+## Notification delivery
+
+The worker processes up to 20 due notifications per cycle. Before each initial
+attempt or retry, it checks the associated incident by ID. If the incident has
+closed through recovery or manual acknowledgement, a pending `OPEN` becomes
+`skipped` when due. It stays in history with its previous failure count.
+A new outage on the same monitor has its own incident and delivery state.
+
+A recovery still sends `RECOVERED` even if the original alert never reached
+SMTP. A manual job acknowledgement closes the incident without generating a
+recovery message. On PostgreSQL, the worker locks the incident row during the
+attempt so a concurrent close waits for that attempt to finish. Messages already
+accepted by SMTP can still arrive out of order.
+
+`attempts` counts failed sends. After each of the first four failures, the
+worker waits at least 60, 120, 240, then 480 seconds before retrying. The fifth
+failure sets `failed`. Successful SMTP delivery sets `sent`. Without a configured
+SMTP host, sender and recipient, the worker logs the message once and sets
+`logged`. Only `pending` rows are eligible for another attempt.
+
 ## Security Boundary
 
 The current version is intended for private installations and local development.

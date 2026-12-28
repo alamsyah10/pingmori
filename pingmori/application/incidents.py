@@ -27,7 +27,17 @@ def set_incident(
         incident = Incident(monitor_id=monitor.id, run_id=run_id, reason=reason, opened_at=at)
         db.add(incident)
         db.flush()
-        db.add(Notification(incident_id=incident.id, message=f"OPEN | {monitor.name}: {reason}"))
+        kind = "open"
+        message = f"OPEN | {monitor.name}: {reason}"
     elif reason is None and incident is not None:
         incident.closed_at = at
-        db.add(Notification(incident_id=incident.id, message=f"RECOVERED | {monitor.name}"))
+        kind = "recovered"
+        message = f"RECOVERED | {monitor.name}"
+    else:
+        return
+
+    db.add(
+        Notification(
+            incident_id=incident.id, kind=kind, message=message, created_at=at, next_attempt=at
+        )
+    )
